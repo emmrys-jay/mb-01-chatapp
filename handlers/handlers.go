@@ -1,7 +1,6 @@
 package handlers
 
 import (
-	"encoding/json"
 	"fmt"
 	"html/template"
 	"log"
@@ -97,12 +96,16 @@ func Chat(w http.ResponseWriter, r *http.Request) {
 	//
 	// We JSON-encode the chunk so special characters (newlines, quotes) in
 	// the AI's response don't break the SSE format.
-	err := ai.ChatStream(ai.DefaultModel, messages, func(chunk string) error {
-		encoded, _ := json.Marshal(chunk) // e.g. chunk="Hello\nworld" => `"Hello\nworld"`
-		fmt.Fprintf(w, "data: %s\n\n", encoded)
-		flusher.Flush()
-		return nil
-	})
+	result, err := ai.Chat(ai.DefaultModel, messages)
+
+	/*
+			func(chunk string) error {
+			encoded, _ := json.Marshal(chunk) // e.g. chunk="Hello\nworld" => `"Hello\nworld"`
+			fmt.Fprintf(w, "data: %s\n\n", encoded)
+			flusher.Flush()
+			return nil
+		}
+	*/
 
 	if err != nil {
 		log.Printf("stream error: %v", err)
@@ -111,10 +114,12 @@ func Chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
+	fmt.Fprintf(w, result)
+
 	// - 6. Signal completion ───────────────────────────────────────────────
 	//
 	// [DONE] is a sentinel value. The browser checks for this string and
 	// stops reading the stream when it sees it.
-	fmt.Fprintf(w, "data: \"[DONE]\"\n\n")
+	// fmt.Fprintf(w, "data: \"[DONE]\"\n\n")
 	flusher.Flush()
 }

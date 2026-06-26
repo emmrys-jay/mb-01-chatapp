@@ -1,11 +1,14 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>AI Chat — Project 01</title>
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link
+        href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600&family=JetBrains+Mono:wght@400;500&display=swap"
+        rel="stylesheet">
     <link rel="stylesheet" href="/static/style.css">
     <style>
         /* - Layout ──────────────────────────────────────────────────── */
@@ -65,9 +68,18 @@
         }
 
         /* Subtle scrollbar */
-        #messages::-webkit-scrollbar { width: 4px; }
-        #messages::-webkit-scrollbar-track { background: transparent; }
-        #messages::-webkit-scrollbar-thumb { background: var(--border); border-radius: 4px; }
+        #messages::-webkit-scrollbar {
+            width: 4px;
+        }
+
+        #messages::-webkit-scrollbar-track {
+            background: transparent;
+        }
+
+        #messages::-webkit-scrollbar-thumb {
+            background: var(--border);
+            border-radius: 4px;
+        }
 
         /* Empty state */
         .empty-state {
@@ -80,7 +92,9 @@
             color: var(--text-muted);
         }
 
-        .empty-state .icon { font-size: 2.5rem; }
+        .empty-state .icon {
+            font-size: 2.5rem;
+        }
 
         .empty-state p {
             font-size: 0.9rem;
@@ -99,12 +113,25 @@
         }
 
         @keyframes fadeUp {
-            from { opacity: 0; transform: translateY(8px); }
-            to   { opacity: 1; transform: translateY(0); }
+            from {
+                opacity: 0;
+                transform: translateY(8px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
         }
 
-        .message.user  { align-self: flex-end; flex-direction: row-reverse; }
-        .message.assistant { align-self: flex-start; }
+        .message.user {
+            align-self: flex-end;
+            flex-direction: row-reverse;
+        }
+
+        .message.assistant {
+            align-self: flex-start;
+        }
 
         .avatar {
             width: 32px;
@@ -166,7 +193,9 @@
         }
 
         @keyframes blink {
-            50% { opacity: 0; }
+            50% {
+                opacity: 0;
+            }
         }
 
         /* - Input area ──────────────────────────────────────────────── */
@@ -206,7 +235,9 @@
             border-color: var(--accent);
         }
 
-        textarea::placeholder { color: var(--text-muted); }
+        textarea::placeholder {
+            color: var(--text-muted);
+        }
 
         button#send-btn {
             background: var(--accent);
@@ -221,9 +252,18 @@
             transition: opacity 0.15s, transform 0.1s;
         }
 
-        button#send-btn:hover  { opacity: 0.85; }
-        button#send-btn:active { transform: scale(0.94); }
-        button#send-btn:disabled { opacity: 0.35; cursor: not-allowed; }
+        button#send-btn:hover {
+            opacity: 0.85;
+        }
+
+        button#send-btn:active {
+            transform: scale(0.94);
+        }
+
+        button#send-btn:disabled {
+            opacity: 0.35;
+            cursor: not-allowed;
+        }
 
         button#send-btn svg {
             width: 18px;
@@ -243,6 +283,7 @@
         }
     </style>
 </head>
+
 <body>
 
     <!-- - Header ─────────────────────────────────────────────────────── -->
@@ -263,17 +304,12 @@
     <!-- - Input ──────────────────────────────────────────────────────── -->
     <div class="input-area">
         <div class="input-row">
-            <textarea
-                id="input"
-                placeholder="Ask anything…"
-                rows="1"
-                autofocus
-            ></textarea>
+            <textarea id="input" placeholder="Ask anything…" rows="1" autofocus></textarea>
             <button id="send-btn" aria-label="Send message">
                 <!-- Arrow-up icon -->
                 <svg viewBox="0 0 24 24">
-                    <line x1="12" y1="19" x2="12" y2="5"/>
-                    <polyline points="5 12 12 5 19 12"/>
+                    <line x1="12" y1="19" x2="12" y2="5" />
+                    <polyline points="5 12 12 5 19 12" />
                 </svg>
             </button>
         </div>
@@ -281,143 +317,150 @@
     </div>
 
     <script>
-    // - DOM refs ───────────────────────────────────────────────────────────
-    const messagesEl  = document.getElementById('messages');
-    const emptyState  = document.getElementById('empty-state');
-    const inputEl     = document.getElementById('input');
-    const sendBtn     = document.getElementById('send-btn');
+        // - DOM refs ───────────────────────────────────────────────────────────
+        const messagesEl = document.getElementById('messages');
+        const emptyState = document.getElementById('empty-state');
+        const inputEl = document.getElementById('input');
+        const sendBtn = document.getElementById('send-btn');
 
-    // - Auto-resize textarea ───────────────────────────────────────────────
-    inputEl.addEventListener('input', () => {
-        inputEl.style.height = 'auto';
-        inputEl.style.height = Math.min(inputEl.scrollHeight, 160) + 'px';
-    });
+        // - Auto-resize textarea ───────────────────────────────────────────────
+        inputEl.addEventListener('input', () => {
+            inputEl.style.height = 'auto';
+            inputEl.style.height = Math.min(inputEl.scrollHeight, 160) + 'px';
+        });
 
-    // - Enter to send, Shift+Enter for newline ─────────────────────────────
-    inputEl.addEventListener('keydown', (e) => {
-        if (e.key === 'Enter' && !e.shiftKey) {
-            e.preventDefault();
-            sendMessage();
+        // - Enter to send, Shift+Enter for newline ─────────────────────────────
+        inputEl.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' && !e.shiftKey) {
+                e.preventDefault();
+                sendMessage();
+            }
+        });
+
+        sendBtn.addEventListener('click', sendMessage);
+
+        // - Append a message bubble to the chat ───────────────────────────────
+        function appendMessage(role, content = '') {
+            // Hide the empty state once the first message arrives
+            if (emptyState) emptyState.style.display = 'none';
+
+            const wrapper = document.createElement('div');
+            wrapper.className = `message ${role}`;
+
+            const avatar = document.createElement('div');
+            avatar.className = 'avatar';
+            avatar.textContent = role === 'user' ? 'U' : 'AI';
+
+            const bubble = document.createElement('div');
+            bubble.className = 'bubble';
+            bubble.textContent = content;
+
+            wrapper.appendChild(avatar);
+            wrapper.appendChild(bubble);
+            messagesEl.appendChild(wrapper);
+
+            // Keep the latest message in view
+            messagesEl.scrollTop = messagesEl.scrollHeight;
+
+            return bubble; // return the bubble so callers can append tokens to it
         }
-    });
 
-    sendBtn.addEventListener('click', sendMessage);
+        // - Main send function ─────────────────────────────────────────────────
+        async function sendMessage() {
+            const message = inputEl.value.trim();
+            if (!message) return;
 
-    // - Append a message bubble to the chat ───────────────────────────────
-    function appendMessage(role, content = '') {
-        // Hide the empty state once the first message arrives
-        if (emptyState) emptyState.style.display = 'none';
+            // Lock UI while streaming
+            inputEl.value = '';
+            inputEl.style.height = 'auto';
+            sendBtn.disabled = true;
+            inputEl.disabled = true;
 
-        const wrapper = document.createElement('div');
-        wrapper.className = `message ${role}`;
+            // Show the user's message
+            appendMessage('user', message);
 
-        const avatar = document.createElement('div');
-        avatar.className = 'avatar';
-        avatar.textContent = role === 'user' ? 'U' : 'AI';
+            // Create the assistant bubble and add a blinking cursor
+            const assistantBubble = appendMessage('assistant', '');
+            const cursor = document.createElement('span');
+            cursor.className = 'cursor';
+            assistantBubble.appendChild(cursor);
 
-        const bubble = document.createElement('div');
-        bubble.className = 'bubble';
-        bubble.textContent = content;
+            // ── POST to /chat and read the SSE stream ──────────────────────
+            //
+            // Why not EventSource?
+            // EventSource only supports GET requests and can't send a body.
+            // We need to POST the user's message, so we use fetch() instead
+            // and read the response body as a ReadableStream.
+            //
+            // This is the "manual SSE" pattern — more code, but you see
+            // exactly what's happening at every step.
+            try {
+                const response = await fetch('/chat', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+                    body: `message=${encodeURIComponent(message)}`,
+                });
 
-        wrapper.appendChild(avatar);
-        wrapper.appendChild(bubble);
-        messagesEl.appendChild(wrapper);
+                // const reader  = response.body.getReader();
+                // const decoder = new TextDecoder();
+                // let   buffer  = '';
 
-        // Keep the latest message in view
-        messagesEl.scrollTop = messagesEl.scrollHeight;
+                const text = await response.text();
+                cursor.remove();
+                assistantBubble.textContent = text;
+                messagesEl.scrollTop = messagesEl.scrollHeight;
 
-        return bubble; // return the bubble so callers can append tokens to it
-    }
+                /* while (true) {
+                     const { done, value } = await reader.read();
+                     if (done) break;
+     
+                     // Decode the incoming bytes and add to our buffer
+                     buffer += decoder.decode(value, { stream: true });
+     
+                     // SSE events are separated by double newlines
+                     // Process every complete event in the buffer
+                     const events = buffer.split('\n\n');
+                     buffer = events.pop(); // keep any incomplete event for next iteration
+     
+                     for (const event of events) {
+                         // Each event line looks like: "data: <json-encoded-string>"
+                         if (!event.startsWith('data: ')) continue;
+     
+                         const payload = event.slice(6); // strip "data: "
+     
+                         // JSON.parse unwraps our server's json.Marshal encoding
+                         // e.g.  "\"Hello\\nworld\""  →  "Hello\nworld"
+                         const chunk = JSON.parse(payload);
+     
+                         if (chunk === '[DONE]') {
+                             cursor.remove(); // stream finished — remove blinking cursor
+                             break;
+                         }
+     
+                         // Append the token to the assistant bubble (before the cursor)
+                         assistantBubble.insertBefore(
+                             document.createTextNode(chunk),
+                             cursor
+                         );
+     
+                         // Keep scrolling to the bottom as tokens arrive
+                         messagesEl.scrollTop = messagesEl.scrollHeight;
+                     }
+                 }
+                     */
 
-    // - Main send function ─────────────────────────────────────────────────
-    async function sendMessage() {
-        const message = inputEl.value.trim();
-        if (!message) return;
-
-        // Lock UI while streaming
-        inputEl.value = '';
-        inputEl.style.height = 'auto';
-        sendBtn.disabled = true;
-        inputEl.disabled = true;
-
-        // Show the user's message
-        appendMessage('user', message);
-
-        // Create the assistant bubble and add a blinking cursor
-        const assistantBubble = appendMessage('assistant', '');
-        const cursor = document.createElement('span');
-        cursor.className = 'cursor';
-        assistantBubble.appendChild(cursor);
-
-        // ── POST to /chat and read the SSE stream ──────────────────────
-        //
-        // Why not EventSource?
-        // EventSource only supports GET requests and can't send a body.
-        // We need to POST the user's message, so we use fetch() instead
-        // and read the response body as a ReadableStream.
-        //
-        // This is the "manual SSE" pattern — more code, but you see
-        // exactly what's happening at every step.
-        try {
-            const response = await fetch('/chat', {
-                method:  'POST',
-                headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
-                body:    `message=${encodeURIComponent(message)}`,
-            });
-
-            const reader  = response.body.getReader();
-            const decoder = new TextDecoder();
-            let   buffer  = '';
-
-            while (true) {
-                const { done, value } = await reader.read();
-                if (done) break;
-
-                // Decode the incoming bytes and add to our buffer
-                buffer += decoder.decode(value, { stream: true });
-
-                // SSE events are separated by double newlines
-                // Process every complete event in the buffer
-                const events = buffer.split('\n\n');
-                buffer = events.pop(); // keep any incomplete event for next iteration
-
-                for (const event of events) {
-                    // Each event line looks like: "data: <json-encoded-string>"
-                    if (!event.startsWith('data: ')) continue;
-
-                    const payload = event.slice(6); // strip "data: "
-
-                    // JSON.parse unwraps our server's json.Marshal encoding
-                    // e.g.  "\"Hello\\nworld\""  →  "Hello\nworld"
-                    const chunk = JSON.parse(payload);
-
-                    if (chunk === '[DONE]') {
-                        cursor.remove(); // stream finished — remove blinking cursor
-                        break;
-                    }
-
-                    // Append the token to the assistant bubble (before the cursor)
-                    assistantBubble.insertBefore(
-                        document.createTextNode(chunk),
-                        cursor
-                    );
-
-                    // Keep scrolling to the bottom as tokens arrive
-                    messagesEl.scrollTop = messagesEl.scrollHeight;
-                }
+            } catch (err) {
+                cursor.remove();
+                assistantBubble.textContent = `⚠ Error: ${err.message}`;
             }
 
-        } catch (err) {
-            cursor.remove();
-            assistantBubble.textContent = `⚠ Error: ${err.message}`;
+            // Unlock UI
+            sendBtn.disabled = false;
+            inputEl.disabled = false;
+            inputEl.focus();
         }
-
-        // Unlock UI
-        sendBtn.disabled = false;
-        inputEl.disabled = false;
-        inputEl.focus();
-    }
     </script>
 
 </body>
+
 </html>
