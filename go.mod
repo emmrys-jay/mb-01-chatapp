@@ -1,3 +1,3 @@
-module github.com/EOEboh/mb-bootcamp-scaffold
+module github.com/emmrys-jay/mb-bootcamp-scaffold
 
 go 1.22
