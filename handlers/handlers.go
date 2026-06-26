@@ -1,20 +1,24 @@
 package handlers
 
 import (
+	"encoding/json"
 	"fmt"
 	"html/template"
 	"log"
 	"net/http"
+	"sync"
 
 	"github.com/emmrys-jay/mb-bootcamp-scaffold/ai"
 )
 
-// tmpl parses the template once at startup.
-// All handlers in this package share this template instance.
 var tmpl = template.Must(template.ParseFiles("templates/index.html"))
 
-// Index serves the main page of the application.
-// Every project will replace or extend this with their project-specific data.
+// In-memory conversation history shared across all requests.
+var (
+	mu      sync.Mutex
+	history []ai.Message
+)
+
 func Index(w http.ResponseWriter, r *http.Request) {
 	if err := tmpl.Execute(w, nil); err != nil {
 		log.Printf("template error: %v", err)
@@ -26,86 +30,54 @@ func Index(w http.ResponseWriter, r *http.Request) {
 //
 // How it works, end to end:
 //
-//  1. Browser submits a form (POST /chat) with the user's message
-//  2. This handler sets SSE headers: these tell the browser:
-//     "keep this connection open, I'll push data over it."
-//  3. We call ai.ChatStream(), which talks to Ollama with stream:true
-//  4. For each token Ollama returns, we write an SSE event to the browser
-//  5. The browser reads each event and appends the token to the chat UI
-//  6. When Ollama is done, we send a final [DONE] event and close the connection
-//
-// The browser never reloads. The connection stays alive for the duration
-// of the response, then closes. On the next message, a new connection opens.
+//  1. Browser POSTs the current user message as JSON {"message": "..."}
+//  2. Handler appends it to the server-side history, then calls ai.ChatStream
+//     with the full history so the model has context from previous turns
+//  3. Each token is flushed to the browser as an SSE event
+//  4. When the stream ends the full assistant reply is appended to history
 func Chat(w http.ResponseWriter, r *http.Request) {
-	// - 1. Read the user's message from the form body ──────────────────────
-	userMessage := r.FormValue("message")
-	if userMessage == "" {
+	// - 1. Read the current user message ───────────────────────────────────
+	var req struct {
+		Message string `json:"message"`
+	}
+	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.Message == "" {
 		http.Error(w, "message is required", http.StatusBadRequest)
 		return
 	}
 
-	// - 2. Set SSE headers ─────────────────────────────────────────────────
-	//
-	// These three headers are the minimum required for SSE:
-	//   Content-Type: text/event-stream: tells browser this is an event stream
-	//   Cache-Control: no-cache        : don't buffer or cache the stream
-	//   Connection: keep-alive         : keep the TCP connection open
-	//
-	// X-Accel-Buffering: no is for Nginx: without it, Nginx buffers the
-	// entire response before forwarding, which breaks streaming entirely.
+	// - 2. Append user message to history ──────────────────────────────────
+	mu.Lock()
+	history = append(history, ai.Message{Role: "user", Content: req.Message})
+	snapshot := make([]ai.Message, len(history))
+	copy(snapshot, history)
+	mu.Unlock()
+
+	// - 3. Set SSE headers ─────────────────────────────────────────────────
 	w.Header().Set("Content-Type", "text/event-stream")
 	w.Header().Set("Cache-Control", "no-cache")
 	w.Header().Set("Connection", "keep-alive")
 	w.Header().Set("X-Accel-Buffering", "no")
 
-	// - 3. Get the Flusher ─────────────────────────────────────────────────
-	//
-	// http.Flusher lets us push each chunk to the browser immediately.
-	// Without Flush(), Go buffers the response and the browser only sees
-	// everything at once — the opposite of streaming.
 	flusher, ok := w.(http.Flusher)
 	if !ok {
 		http.Error(w, "streaming not supported by this server", http.StatusInternalServerError)
 		return
 	}
 
-	// - 4. Build the messages slice ────────────────────────────────────────
-	//
-	// The system prompt defines the AI's persona and behavior.
-	// In later projects (Writing Assistant, AI Tutor) this will be dynamic,
-	// loaded from a database per user. For now, it's hardcoded.
-	messages := []ai.Message{
-		{
-			Role:    "system",
-			Content: "You are a helpful and concise assistant. Answer clearly and directly.",
-		},
-		{
-			Role:    "user",
-			Content: userMessage,
-		},
-	}
+	// - 4. Build messages: system prompt + full history ────────────────────
+	messages := append([]ai.Message{
+		{Role: "system", Content: "You are a helpful and concise assistant. Answer clearly and directly."},
+	}, snapshot...)
 
-	// - 5. Stream tokens to the browser ────────────────────────────────────
-	//
-	// SSE event format (the spec):
-	//
-	//   data: <payload>\n\n
-	//
-	// Each event MUST end with two newlines. The browser's EventSource API
-	// fires an "message" event every time it sees this double-newline.
-	//
-	// We JSON-encode the chunk so special characters (newlines, quotes) in
-	// the AI's response don't break the SSE format.
-	result, err := ai.Chat(ai.DefaultModel, messages)
-
-	/*
-			func(chunk string) error {
-			encoded, _ := json.Marshal(chunk) // e.g. chunk="Hello\nworld" => `"Hello\nworld"`
-			fmt.Fprintf(w, "data: %s\n\n", encoded)
-			flusher.Flush()
-			return nil
-		}
-	*/
+	// - 5. Stream tokens to the browser, accumulate the full reply ─────────
+	var fullReply string
+	err := ai.ChatStream(ai.DefaultModel, messages, func(chunk string) error {
+		fullReply += chunk
+		encoded, _ := json.Marshal(chunk)
+		fmt.Fprintf(w, "data: %s\n\n", encoded)
+		flusher.Flush()
+		return nil
+	})
 
 	if err != nil {
 		log.Printf("stream error: %v", err)
@@ -114,12 +86,22 @@ func Chat(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	fmt.Fprintf(w, result)
+	// - 6. Save assistant reply to history, then signal completion ─────────
+	mu.Lock()
+	history = append(history, ai.Message{Role: "assistant", Content: fullReply})
+	mu.Unlock()
 
-	// - 6. Signal completion ───────────────────────────────────────────────
-	//
-	// [DONE] is a sentinel value. The browser checks for this string and
-	// stops reading the stream when it sees it.
-	// fmt.Fprintf(w, "data: \"[DONE]\"\n\n")
+	fmt.Fprintf(w, "data: \"[DONE]\"\n\n")
 	flusher.Flush()
+}
+
+// History returns the full conversation history as JSON.
+func History(w http.ResponseWriter, r *http.Request) {
+	mu.Lock()
+	snapshot := make([]ai.Message, len(history))
+	copy(snapshot, history)
+	mu.Unlock()
+
+	w.Header().Set("Content-Type", "application/json")
+	json.NewEncoder(w).Encode(snapshot)
 }

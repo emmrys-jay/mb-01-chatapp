@@ -16,6 +16,7 @@ func main() {
 	// Application routes — add yours here
 	mux.HandleFunc("/", handlers.Index)
 	mux.HandleFunc("POST /chat", handlers.Chat)
+	mux.HandleFunc("GET /history", handlers.History)
 
 	log.Println("🚀 Server running → http://localhost:8080")
 	log.Fatal(http.ListenAndServe(":8080", mux))
